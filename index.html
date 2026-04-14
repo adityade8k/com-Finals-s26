@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaPipe Pink Trombone Control</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #111;
+      color: #f2f2f2;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #ui {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 10;
+      width: 320px;
+      max-height: calc(100vh - 24px);
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      backdrop-filter: blur(6px);
+      overflow-y: auto;
+    }
+
+    #vowelTrainer {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 10;
+      width: 230px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      backdrop-filter: blur(6px);
+    }
+
+    #vowelTrainer h3 {
+      margin: 0 0 8px 0;
+      font-size: 15px;
+    }
+
+    .vowel-train-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+      margin-bottom: 8px;
+    }
+
+    .vowel-train-btn {
+      border: 1px solid rgba(255,255,255,0.24);
+      background: rgba(255,255,255,0.07);
+      color: #f2f2f2;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      padding: 8px 4px;
+      cursor: pointer;
+    }
+
+    .vowel-train-btn:active {
+      transform: translateY(1px);
+    }
+
+    .secondary-btn {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.24);
+      background: rgba(255,255,255,0.04);
+      color: #f2f2f2;
+      border-radius: 8px;
+      font-size: 12px;
+      padding: 6px;
+      cursor: pointer;
+    }
+
+    #detectedVowelPanel {
+      margin-top: 8px;
+      padding: 8px;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.03);
+    }
+
+    #detectedVowelLabel {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1;
+      margin-top: 4px;
+    }
+
+    #detectedVowelConfidence {
+      font-size: 11px;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    #vowelTrainStatus {
+      margin-top: 6px;
+      font-size: 11px;
+      opacity: 0.78;
+      min-height: 16px;
+    }
+
+    #ui h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+    }
+
+    .row {
+      margin-bottom: 10px;
+    }
+
+    .label {
+      font-size: 12px;
+      margin-bottom: 4px;
+      opacity: 0.9;
+    }
+
+    .value {
+      font-size: 12px;
+      opacity: 0.75;
+    }
+
+    #consonantSurface {
+      width: 100%;
+      height: 170px;
+      display: block;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px;
+      cursor: crosshair;
+      touch-action: none;
+      margin-top: 6px;
+    }
+
+    .hint {
+      font-size: 11px;
+      opacity: 0.66;
+      margin-top: 4px;
+      line-height: 1.25;
+    }
+
+    .consonant-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .consonant-btn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.05);
+      color: #f2f2f2;
+      border-radius: 6px;
+      font-size: 12px;
+      padding: 6px 4px;
+      cursor: pointer;
+    }
+
+    .consonant-btn.active {
+      border-color: rgba(80,255,195,0.8);
+      background: rgba(80,255,195,0.16);
+    }
+
+    .trigger-btn {
+      width: 100%;
+      margin-top: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.07);
+      color: #f2f2f2;
+      border-radius: 8px;
+      font-size: 12px;
+      padding: 8px 6px;
+      cursor: pointer;
+    }
+
+    .trigger-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    #status {
+      margin-top: 8px;
+      font-size: 12px;
+      opacity: 0.85;
+      line-height: 1.35;
+    }
+
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <h3>Pink Trombone Controls</h3>
+
+    <div class="row">
+      <div class="label">Tongue height <span id="tongueHeightVal" class="value"></span></div>
+      <input id="tongueHeight" type="range" min="0" max="1" step="0.001" value="0.5" />
+    </div>
+
+    <div class="row">
+      <div class="label">Tongue frontness <span id="tongueFrontVal" class="value"></span></div>
+      <input id="tongueFront" type="range" min="0" max="1" step="0.001" value="0.5" />
+    </div>
+
+    <div class="row">
+      <div class="label">Base pitch Hz <span id="basePitchVal" class="value"></span></div>
+      <input id="basePitch" type="range" min="70" max="320" step="1" value="140" />
+    </div>
+
+    <div class="row">
+      <div class="label">Glottal tenseness <span id="tensenessVal" class="value"></span></div>
+      <input id="tenseness" type="range" min="0.1" max="0.95" step="0.001" value="0.62" />
+    </div>
+
+    <div class="row">
+      <div class="label">Loudness <span id="loudnessVal" class="value"></span></div>
+      <input id="loudness" type="range" min="0.2" max="1.4" step="0.001" value="1" />
+    </div>
+
+    <div class="row">
+      <div class="label">Consonant XY map</div>
+      <canvas id="consonantSurface" width="280" height="170"></canvas>
+      <div class="hint">X = constriction place (glottal -> bilabial), Y = constriction degree (stop -> approximant)</div>
+    </div>
+
+    <div class="row">
+      <div class="label">Voice mode <span id="voiceModeVal" class="value"></span></div>
+      <label class="hint" style="display:flex; gap:8px; align-items:center;">
+        <input id="continuousVoice" type="checkbox" checked />
+        Continuous voice (uncheck for pinch-triggered syllables)
+      </label>
+    </div>
+
+    <div id="status">
+      Loading camera and trackers...<br />
+      Hand X sets constriction place, hand Y sets constriction degree<br />
+      Thumb-index pinch gates loudness / triggers syllable
+    </div>
+  </div>
+
+  <div id="vowelTrainer">
+    <h3>Train Vowels</h3>
+    <div class="hint">Make a vowel face shape, then click matching button.</div>
+    <div class="vowel-train-grid">
+      <button class="vowel-train-btn" data-vowel="/i/">i</button>
+      <button class="vowel-train-btn" data-vowel="/e/">e</button>
+      <button class="vowel-train-btn" data-vowel="/a/">a</button>
+      <button class="vowel-train-btn" data-vowel="/o/">o</button>
+      <button class="vowel-train-btn" data-vowel="/u/">u</button>
+    </div>
+    <button id="resetVowels" class="secondary-btn">Reset vowel training</button>
+    <div id="detectedVowelPanel">
+      <div class="hint">Detected vowel</div>
+      <div id="detectedVowelLabel">...</div>
+      <div id="detectedVowelConfidence">confidence 0.00</div>
+    </div>
+    <div id="vowelTrainStatus"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+
+  <script type="module">
+    import {
+      FaceLandmarker,
+      HandLandmarker,
+      FilesetResolver
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+
+    let video;
+    let vision;
+    let faceLandmarker;
+    let handLandmarker;
+    let faceReady = false;
+    let handReady = false;
+    let lastVideoTime = -1;
+    let faceResult = null;
+    let handResult = null;
+
+    let mouthOpen = 0;
+    let lipRound = 0;
+    let mouthWidth = 0;
+    let mouthArea = 0;
+    let mouthCompactness = 0;
+    let mouthStretch = 0;
+    let lastMouthSample = null;
+    let vowelConfidence = 0;
+    let vowelLabel = "...";
+    let pinchDistance = 0;
+    let pinchTriggerArmed = true;
+    let handOutputControl = 1;
+    let handXNorm = 0.5;
+    let handYNorm = 0.5;
+    let handTracked = false;
+
+    // ----------------------------
+    // Pink Trombone-style synthesis core
+    // ----------------------------
+    let synthReady = false;
+    let audioContext;
+    let scriptProcessor;
+    let sampleRateHz = 48000;
+    const BLOCK_LENGTH = 2048;
+
+    const synthesisControl = {
+      turbulenceScale: 0.2,
+      outputGain: 0.2
+    };
+
+    // ----------------------------
+    // UI
+    // ----------------------------
+    let tongueHeightSlider;
+    let tongueFrontSlider;
+    let basePitchSlider;
+    let tensenessSlider;
+    let loudnessSlider;
+    let consonantSurfaceCtx = null;
+    let consonantSurfaceDragging = false;
+    let consonantButtons = [];
+    let fallbackPlaceNorm = 0.64;
+    let fallbackDegreeNorm = 0.82;
+    let consonantDescriptor = "tracked constriction";
+    let activeConsonantId = "th";
+    let utteranceGate = 0;
+    let utteranceVowelGate = 0;
+    let utteranceConsonantBlend = 0;
+    let utteranceFricationGate = 0;
+    let utteranceStartMs = -1;
+    let utteranceConfig = {
+      attackMs: 16,
+      holdMs: 220,
+      releaseMs: 180,
+      consonantMs: 120,
+      fricationTailMs: 120
+    };
+
+    const statusEl = document.getElementById("status");
+    const tongueHeightVal = document.getElementById("tongueHeightVal");
+    const tongueFrontVal = document.getElementById("tongueFrontVal");
+    const basePitchVal = document.getElementById("basePitchVal");
+    const tensenessVal = document.getElementById("tensenessVal");
+    const loudnessVal = document.getElementById("loudnessVal");
+    const voiceModeVal = document.getElementById("voiceModeVal");
+    const consonantSurface = document.getElementById("consonantSurface");
+    const consonantButtonsEl = document.getElementById("consonantButtons");
+    const triggerSyllableButton = document.getElementById("triggerSyllable");
+    const continuousVoiceToggle = document.getElementById("continuousVoice");
+    const vowelTrainStatus = document.getElementById("vowelTrainStatus");
+    const detectedVowelLabelEl = document.getElementById("detectedVowelLabel");
+    const detectedVowelConfidenceEl = document.getElementById("detectedVowelConfidence");
+    const resetVowelsButton = document.getElementById("resetVowels");
+    const vowelTrainButtons = Array.from(document.querySelectorAll(".vowel-train-btn"));
+    const VOWEL_STORAGE_KEY = "pinkTromboneVowelPrototypes_v1";
+
+    // ----------------------------
+    // Landmark indices
+    // These are a simple practical subset for mouth measurements.
+    // ----------------------------
+    const LIPS_OUTER = [
+      61, 185, 40, 39, 37, 0, 267, 269, 270, 409,
+      291, 375, 321, 405, 314, 17, 84, 181, 91, 146
+    ];
+
+    const LIPS_INNER = [
+      78, 191, 80, 81, 82, 13, 312, 311, 310, 415,
+      308, 324, 318, 402, 317, 14, 87, 178, 88, 95
+    ];
+
+    // Key points for measuring mouth shape
+    const LEFT_CORNER = 61;
+    const RIGHT_CORNER = 291;
+    const UPPER_LIP = 13;
+    const LOWER_LIP = 14;
+    const UPPER_OUTER = 0;
+    const LOWER_OUTER = 17;
+    const THUMB_TIP = 4;
+    const INDEX_TIP = 8;
+
+    const PLACE_ANCHORS = [
+      { label: "Glottal", norm: 0.06, tractIndex: 4 },
+      { label: "Velar", norm: 0.24, tractIndex: 13 },
+      { label: "Palatal", norm: 0.42, tractIndex: 21 },
+      { label: "Alveolar", norm: 0.68, tractIndex: 31 },
+      { label: "Labiodental", norm: 0.84, tractIndex: 37 },
+      { label: "Bilabial", norm: 0.96, tractIndex: 42 }
+    ];
+    const CONSONANT_PRESETS = [
+      { id: "p", display: "p", label: "/p/ voiceless bilabial stop", placeNorm: 0.96, degreeNorm: 0.04, voicing: 0.02, nasality: 0.0, aspiration: 0.16, manner: "stop", fricativeBoost: 0.0, stopStrength: 1.0 },
+      { id: "b", display: "b", label: "/b/ voiced bilabial stop", placeNorm: 0.96, degreeNorm: 0.04, voicing: 0.95, nasality: 0.0, aspiration: 0.05, manner: "stop", fricativeBoost: 0.0, stopStrength: 1.0 },
+      { id: "t", display: "t", label: "/t/ voiceless alveolar stop", placeNorm: 0.68, degreeNorm: 0.05, voicing: 0.03, nasality: 0.0, aspiration: 0.24, manner: "stop", fricativeBoost: 0.0, stopStrength: 1.0 },
+      { id: "d", display: "d", label: "/d/ voiced alveolar stop", placeNorm: 0.68, degreeNorm: 0.05, voicing: 0.94, nasality: 0.0, aspiration: 0.05, manner: "stop", fricativeBoost: 0.0, stopStrength: 1.0 },
+      { id: "k", display: "k", label: "/k/ voiceless velar stop", placeNorm: 0.24, degreeNorm: 0.05, voicing: 0.02, nasality: 0.0, aspiration: 0.28, manner: "stop", fricativeBoost: 0.0, stopStrength: 1.0 },
+      { id: "g", display: "g", label: "/g/ voiced velar stop", placeNorm: 0.24, degreeNorm: 0.05, voicing: 0.95, nasality: 0.0, aspiration: 0.06, manner: "stop", fricativeBoost: 0.0, stopStrength: 1.0 },
+      { id: "m", display: "m", label: "/m/ voiced bilabial nasal", placeNorm: 0.95, degreeNorm: 0.07, voicing: 0.96, nasality: 1.0, aspiration: 0.03, manner: "nasal", fricativeBoost: 0.0, stopStrength: 0.65 },
+      { id: "n", display: "n", label: "/n/ voiced alveolar nasal", placeNorm: 0.68, degreeNorm: 0.07, voicing: 0.95, nasality: 1.0, aspiration: 0.03, manner: "nasal", fricativeBoost: 0.0, stopStrength: 0.65 },
+      { id: "ng", display: "ŋ", label: "/ŋ/ voiced velar nasal", placeNorm: 0.25, degreeNorm: 0.08, voicing: 0.95, nasality: 1.0, aspiration: 0.03, manner: "nasal", fricativeBoost: 0.0, stopStrength: 0.65 },
+      { id: "f", display: "f", label: "/f/ voiceless labiodental fricative", placeNorm: 0.84, degreeNorm: 0.26, voicing: 0.03, nasality: 0.0, aspiration: 0.32, manner: "fricative", fricativeBoost: 0.95, stopStrength: 0.1 },
+      { id: "v", display: "v", label: "/v/ voiced labiodental fricative", placeNorm: 0.84, degreeNorm: 0.26, voicing: 0.94, nasality: 0.0, aspiration: 0.17, manner: "fricative", fricativeBoost: 0.85, stopStrength: 0.1 },
+      { id: "s", display: "s", label: "/s/ voiceless alveolar fricative", placeNorm: 0.7, degreeNorm: 0.24, voicing: 0.03, nasality: 0.0, aspiration: 0.34, manner: "fricative", fricativeBoost: 1.0, stopStrength: 0.1 },
+      { id: "z", display: "z", label: "/z/ voiced alveolar fricative", placeNorm: 0.7, degreeNorm: 0.24, voicing: 0.95, nasality: 0.0, aspiration: 0.18, manner: "fricative", fricativeBoost: 0.86, stopStrength: 0.1 },
+      { id: "sh", display: "ʃ", label: "/ʃ/ voiceless postalveolar fricative", placeNorm: 0.58, degreeNorm: 0.26, voicing: 0.04, nasality: 0.0, aspiration: 0.33, manner: "fricative", fricativeBoost: 0.96, stopStrength: 0.1 },
+      { id: "zh", display: "ʒ", label: "/ʒ/ voiced postalveolar fricative", placeNorm: 0.58, degreeNorm: 0.26, voicing: 0.93, nasality: 0.0, aspiration: 0.18, manner: "fricative", fricativeBoost: 0.84, stopStrength: 0.1 },
+      { id: "th", display: "th", label: "/θ/ voiceless dental fricative", placeNorm: 0.74, degreeNorm: 0.28, voicing: 0.04, nasality: 0.0, aspiration: 0.3, manner: "fricative", fricativeBoost: 0.9, stopStrength: 0.08 },
+      { id: "dh", display: "ð", label: "/ð/ voiced dental fricative", placeNorm: 0.74, degreeNorm: 0.28, voicing: 0.95, nasality: 0.0, aspiration: 0.16, manner: "fricative", fricativeBoost: 0.78, stopStrength: 0.08 },
+      { id: "h", display: "h", label: "/h/ voiceless glottal fricative", placeNorm: 0.06, degreeNorm: 0.32, voicing: 0.02, nasality: 0.0, aspiration: 0.48, manner: "fricative", fricativeBoost: 0.88, stopStrength: 0.02 },
+      { id: "l", display: "l", label: "/l/ alveolar lateral approximant", placeNorm: 0.68, degreeNorm: 0.72, voicing: 0.95, nasality: 0.0, aspiration: 0.05, manner: "approximant", fricativeBoost: 0.08, stopStrength: 0.0 },
+      { id: "r", display: "r", label: "/ɹ/ alveolar approximant", placeNorm: 0.62, degreeNorm: 0.67, voicing: 0.95, nasality: 0.0, aspiration: 0.05, manner: "approximant", fricativeBoost: 0.08, stopStrength: 0.0 },
+      { id: "j", display: "j", label: "/j/ palatal approximant", placeNorm: 0.42, degreeNorm: 0.74, voicing: 0.95, nasality: 0.0, aspiration: 0.04, manner: "approximant", fricativeBoost: 0.06, stopStrength: 0.0 },
+      { id: "w", display: "w", label: "/w/ labiovelar approximant", placeNorm: 0.3, degreeNorm: 0.79, voicing: 0.95, nasality: 0.0, aspiration: 0.05, manner: "approximant", fricativeBoost: 0.06, stopStrength: 0.0 },
+      { id: "ch", display: "tʃ", label: "/tʃ/ voiceless postalveolar affricate", placeNorm: 0.6, degreeNorm: 0.11, voicing: 0.05, nasality: 0.0, aspiration: 0.38, manner: "affricate", fricativeBoost: 0.95, stopStrength: 0.8 },
+      { id: "jh", display: "dʒ", label: "/dʒ/ voiced postalveolar affricate", placeNorm: 0.6, degreeNorm: 0.11, voicing: 0.9, nasality: 0.0, aspiration: 0.24, manner: "affricate", fricativeBoost: 0.88, stopStrength: 0.75 }
+    ];
+    const CONSONANT_PRESET_MAP = Object.fromEntries(CONSONANT_PRESETS.map((preset) => [preset.id, preset]));
+    const DEGREE_BANDS = [
+      { label: "stop", min: 0.0, max: 0.18 },
+      { label: "fricative", min: 0.18, max: 0.44 },
+      { label: "narrow", min: 0.44, max: 0.62 },
+      { label: "approximant", min: 0.62, max: 1.0 }
+    ];
+    const TRACT_SEGMENT_COUNT = 44;
+    const NOSE_SEGMENT_COUNT = 18;
+    const NOSE_ATTACHMENT_INDEX = 17;
+
+    function createVocalTract() {
+      const diameters = new Float32Array(TRACT_SEGMENT_COUNT + 1);
+      const targetDiameters = new Float32Array(TRACT_SEGMENT_COUNT + 1);
+      const reflectionCoefficients = new Float32Array(TRACT_SEGMENT_COUNT);
+      const noseDiameters = new Float32Array(NOSE_SEGMENT_COUNT + 1);
+      const noseReflectionCoefficients = new Float32Array(NOSE_SEGMENT_COUNT);
+
+      for (let i = 0; i <= TRACT_SEGMENT_COUNT; i++) {
+        diameters[i] = 1.1;
+        targetDiameters[i] = 1.1;
+      }
+
+      for (let i = 0; i <= NOSE_SEGMENT_COUNT; i++) {
+        noseDiameters[i] = 0.28;
+      }
+
+      return {
+        diameters,
+        targetDiameters,
+        reflectionCoefficients,
+        noseDiameters,
+        noseReflectionCoefficients,
+        constrictionIndex: 31,
+        constrictionDiameter: 0.72,
+        previousConstrictionDiameter: 0.72,
+        mouthDiameter: 1.5,
+        oralBypassDiameter: 1.5,
+        voicingGate: 1,
+        fricativeAmount: 0,
+        stopAmount: 0,
+        approximantAmount: 1,
+        nasalAmount: 0,
+        affricateAmount: 0,
+        oralPatency: 1,
+        reflectionEnergy: 0,
+        releaseBurst: 0,
+        articulationAspiration: 0.12,
+        noiseCenterHz: 1800,
+        noiseQ: 1.5,
+        noseResonanceHz: 320,
+        noseAttachment: {
+          index: NOSE_ATTACHMENT_INDEX,
+          gain: 0,
+          targetGain: 0,
+          reflection: 0
+        }
+      };
+    }
+
+    const vocalTract = createVocalTract();
+
+    const VOWEL_PROTOTYPES = [
+      {
+        label: "/i/",
+        features: { open: 0.18, round: 0.14, stretch: 3.1, area: 0.022, compactness: 0.23 },
+        tongue: { height: 0.9, front: 0.95 }
+      },
+      {
+        label: "/e/",
+        features: { open: 0.28, round: 0.18, stretch: 2.5, area: 0.036, compactness: 0.28 },
+        tongue: { height: 0.65, front: 0.8 }
+      },
+      {
+        label: "/a/",
+        features: { open: 0.62, round: 0.18, stretch: 1.45, area: 0.11, compactness: 0.47 },
+        tongue: { height: 0.15, front: 0.35 }
+      },
+      {
+        label: "/o/",
+        features: { open: 0.42, round: 0.72, stretch: 1.18, area: 0.06, compactness: 0.68 },
+        tongue: { height: 0.45, front: 0.2 }
+      },
+      {
+        label: "/u/",
+        features: { open: 0.22, round: 0.92, stretch: 0.95, area: 0.028, compactness: 0.82 },
+        tongue: { height: 0.82, front: 0.08 }
+      }
+    ];
+    const DEFAULT_VOWEL_PROTOTYPES = JSON.parse(JSON.stringify(VOWEL_PROTOTYPES));
+
+    async function ensureVision() {
+      if (vision) return vision;
+      vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
+      );
+      return vision;
+    }
+
+    async function initFaceLandmarker() {
+      const resolvedVision = await ensureVision();
+
+      faceLandmarker = await FaceLandmarker.createFromOptions(resolvedVision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+          delegate: "GPU"
+        },
+        outputFaceBlendshapes: false,
+        runningMode: "VIDEO",
+        numFaces: 1
+      });
+
+      faceReady = true;
+      updateTrackingStatus();
+    }
+
+    async function initHandLandmarker() {
+      const resolvedVision = await ensureVision();
+
+      handLandmarker = await HandLandmarker.createFromOptions(resolvedVision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 1
+      });
+
+      handReady = true;
+      updateTrackingStatus();
+    }
+
+    function updateTrackingStatus() {
+      const faceText = faceReady ? "Face ready" : "Loading face tracker";
+      const handText = handReady ? "Hand ready" : "Loading hand tracker";
+      const modeText = isContinuousVoiceMode() ? "Continuous voice enabled" : "Triggered syllable mode";
+      statusEl.innerHTML =
+        `${faceText}.<br />${handText}.<br />${modeText}.<br />Pink Trombone mapping: hand controls constriction, mouth controls tongue/vowels`;
+    }
+
+    async function initTrackers() {
+      await Promise.all([initFaceLandmarker(), initHandLandmarker()]);
+    }
+
+    function saveVowelPrototypes() {
+      try {
+        localStorage.setItem(VOWEL_STORAGE_KEY, JSON.stringify(VOWEL_PROTOTYPES));
+      } catch (_error) {
+        // Ignore storage errors silently.
+      }
+    }
+
+    function loadVowelPrototypes() {
+      try {
+        const raw = localStorage.getItem(VOWEL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return;
+        for (const proto of VOWEL_PROTOTYPES) {
+          const saved = parsed.find((entry) => entry && entry.label === proto.label);
+          if (!saved || !saved.features || !saved.tongue) continue;
+          proto.features.open = clamp(saved.features.open, 0, 1);
+          proto.features.round = clamp(saved.features.round, 0, 1);
+          proto.features.stretch = clamp(saved.features.stretch, 0.6, 3.8);
+          proto.features.area = clamp(saved.features.area, 0.001, 0.25);
+          proto.features.compactness = clamp(saved.features.compactness, 0, 1);
+          proto.tongue.height = clamp(saved.tongue.height, 0, 1);
+          proto.tongue.front = clamp(saved.tongue.front, 0, 1);
+        }
+      } catch (_error) {
+        // Ignore malformed storage.
+      }
+    }
+
+    function setVowelTrainerStatus(message) {
+      if (!vowelTrainStatus) return;
+      vowelTrainStatus.textContent = message;
+    }
+
+    function updateDetectedVowelPanel() {
+      if (detectedVowelLabelEl) {
+        detectedVowelLabelEl.textContent = vowelLabel;
+      }
+      if (detectedVowelConfidenceEl) {
+        detectedVowelConfidenceEl.textContent = `confidence ${vowelConfidence.toFixed(2)}`;
+      }
+    }
+
+    function trainCurrentVowel(vowelLabelToTrain) {
+      if (!lastMouthSample) {
+        setVowelTrainerStatus("No face sample yet. Look at camera first.");
+        return;
+      }
+      const proto = VOWEL_PROTOTYPES.find((entry) => entry.label === vowelLabelToTrain);
+      if (!proto) return;
+
+      const blend = 0.42;
+      proto.features.open = lerp(proto.features.open, lastMouthSample.open, blend);
+      proto.features.round = lerp(proto.features.round, lastMouthSample.round, blend);
+      proto.features.stretch = lerp(proto.features.stretch, lastMouthSample.stretch, blend);
+      proto.features.area = lerp(proto.features.area, lastMouthSample.area, blend);
+      proto.features.compactness = lerp(proto.features.compactness, lastMouthSample.compactness, blend);
+      proto.tongue.height = lerp(proto.tongue.height, lastMouthSample.inferredTongueHeight, blend * 0.8);
+      proto.tongue.front = lerp(proto.tongue.front, lastMouthSample.inferredTongueFront, blend * 0.8);
+
+      saveVowelPrototypes();
+      setVowelTrainerStatus(`Trained ${vowelLabelToTrain} (${new Date().toLocaleTimeString()})`);
+    }
+
+    function resetVowelTraining() {
+      for (const proto of VOWEL_PROTOTYPES) {
+        const fallback = DEFAULT_VOWEL_PROTOTYPES.find((entry) => entry.label === proto.label);
+        if (!fallback) continue;
+        proto.features.open = fallback.features.open;
+        proto.features.round = fallback.features.round;
+        proto.features.stretch = fallback.features.stretch;
+        proto.features.area = fallback.features.area;
+        proto.features.compactness = fallback.features.compactness;
+        proto.tongue.height = fallback.tongue.height;
+        proto.tongue.front = fallback.tongue.front;
+      }
+      try {
+        localStorage.removeItem(VOWEL_STORAGE_KEY);
+      } catch (_error) {
+        // Ignore storage errors silently.
+      }
+      setVowelTrainerStatus("Reset to default vowel prototypes.");
+    }
+
+    function initVowelTrainer() {
+      for (const button of vowelTrainButtons) {
+        button.addEventListener("click", () => {
+          const targetVowel = button.dataset.vowel;
+          if (!targetVowel) return;
+          trainCurrentVowel(targetVowel);
+        });
+      }
+      if (resetVowelsButton) {
+        resetVowelsButton.addEventListener("click", resetVowelTraining);
+      }
+    }
+
+    function updateUiReadout() {
+      const continuousMode = isContinuousVoiceMode();
+      tongueHeightVal.textContent = Number(tongueHeightSlider.value()).toFixed(2);
+      tongueFrontVal.textContent = Number(tongueFrontSlider.value()).toFixed(2);
+      basePitchVal.textContent = `${Math.round(Number(basePitchSlider.value()))} Hz`;
+      tensenessVal.textContent = Number(tensenessSlider.value()).toFixed(3);
+      loudnessVal.textContent = Number(loudnessSlider.value()).toFixed(2);
+      voiceModeVal.textContent = continuousMode ? "Continuous" : "Triggered";
+      if (triggerSyllableButton) {
+        triggerSyllableButton.disabled = continuousMode;
+      }
+    }
+
+    function isContinuousVoiceMode() {
+      return !continuousVoiceToggle || continuousVoiceToggle.checked;
+    }
+
+    function mountSlider(id, min, max, value, step) {
+      const placeholder = document.getElementById(id);
+      const slider = createSlider(min, max, value, step);
+      slider.parent(placeholder.parentNode);
+      placeholder.replaceWith(slider.elt);
+      return slider;
+    }
+
+    function clamp(value, minValue, maxValue) {
+      return Math.max(minValue, Math.min(maxValue, value));
+    }
+
+    function moveTowards(current, target, amountUp, amountDown) {
+      if (current < target) return Math.min(current + amountUp, target);
+      return Math.max(current - amountDown, target);
+    }
+
+    const PinkGlottis = {
+      timeInWaveform: 0,
+      waveformLength: 1 / 140,
+      oldFrequency: 140,
+      newFrequency: 140,
+      UIFrequency: 140,
+      smoothFrequency: 140,
+      oldTenseness: 0.62,
+      newTenseness: 0.62,
+      UITenseness: 0.62,
+      totalTime: 0,
+      vibratoAmount: 0.004,
+      vibratoFrequency: 6,
+      intensity: 0,
+      loudness: 1,
+      alpha: 0,
+      E0: 0,
+      epsilon: 0,
+      shift: 0,
+      Delta: 1,
+      Te: 0.6,
+      omega: 0,
+
+      init() {
+        this.setupWaveform(0);
+      },
+
+      getNoiseModulator() {
+        const voiced = 0.1 + (0.2 * Math.max(0, Math.sin((Math.PI * 2 * this.timeInWaveform) / this.waveformLength)));
+        return (this.UITenseness * this.intensity * voiced) + ((1 - (this.UITenseness * this.intensity)) * 0.3);
+      },
+
+      runStep(lambda, noiseSource) {
+        const timeStep = 1 / sampleRateHz;
+        this.timeInWaveform += timeStep;
+        this.totalTime += timeStep;
+
+        if (this.timeInWaveform > this.waveformLength) {
+          this.timeInWaveform -= this.waveformLength;
+          this.setupWaveform(lambda);
+        }
+
+        const t = this.timeInWaveform / Math.max(this.waveformLength, 1e-6);
+        let out = this.normalizedLFWaveform(t);
+        let aspiration = this.intensity * (1 - Math.sqrt(clamp(this.UITenseness, 0.01, 1))) * this.getNoiseModulator() * noiseSource;
+        aspiration *= 0.22 + (0.06 * Math.sin(this.totalTime * 12.5));
+        out += aspiration;
+        return out;
+      },
+
+      finishBlock() {
+        const vib =
+          (this.vibratoAmount * Math.sin(2 * Math.PI * this.totalTime * this.vibratoFrequency)) +
+          (0.01 * Math.sin(2 * Math.PI * this.totalTime * 2.15)) +
+          (0.006 * Math.sin(2 * Math.PI * this.totalTime * 4.07));
+        this.smoothFrequency = moveTowards(this.smoothFrequency, this.UIFrequency, 2.0, 2.0);
+        this.oldFrequency = this.newFrequency;
+        this.newFrequency = clamp(this.smoothFrequency * (1 + vib), 55, 420);
+        this.oldTenseness = this.newTenseness;
+        this.newTenseness = clamp(this.UITenseness, 0.1, 0.95);
+      },
+
+      setupWaveform(lambda) {
+        const frequency = this.oldFrequency * (1 - lambda) + (this.newFrequency * lambda);
+        this.waveformLength = 1.0 / Math.max(frequency, 1e-6);
+
+        let Rd = 3 * (1 - (this.oldTenseness * (1 - lambda) + (this.newTenseness * lambda)));
+        Rd = clamp(Rd, 0.5, 2.7);
+        const Ra = -0.01 + (0.048 * Rd);
+        const Rk = 0.224 + (0.118 * Rd);
+        const Rg = ((Rk / 4) * (0.5 + (1.2 * Rk))) / ((0.11 * Rd) - (Ra * (0.5 + (1.2 * Rk))));
+        const Ta = Ra;
+        const Tp = 1 / (2 * Rg);
+        const Te = Tp + (Tp * Rk);
+
+        const epsilon = 1 / Math.max(Ta, 1e-6);
+        const shift = Math.exp(-epsilon * (1 - Te));
+        const Delta = 1 - shift;
+        let RHSIntegral = ((1 / epsilon) * (shift - 1)) + ((1 - Te) * shift);
+        RHSIntegral /= Math.max(Delta, 1e-6);
+
+        const totalLowerIntegral = -((Te - Tp) / 2) + RHSIntegral;
+        const totalUpperIntegral = -totalLowerIntegral;
+        const omega = Math.PI / Math.max(Tp, 1e-6);
+        const s = Math.sin(omega * Te);
+        const y = (-Math.PI * s * totalUpperIntegral) / Math.max((Tp * 2), 1e-6);
+        const z = Math.log(Math.max(y, 1e-6));
+        const alphaDen = (Tp / 2) - Te;
+        const safeAlphaDen = Math.abs(alphaDen) < 1e-6 ? (alphaDen < 0 ? -1e-6 : 1e-6) : alphaDen;
+        const alpha = z / safeAlphaDen;
+        const e0Den = s * Math.exp(alpha * Te);
+        const safeE0Den = Math.abs(e0Den) < 1e-6 ? (e0Den < 0 ? -1e-6 : 1e-6) : e0Den;
+        const E0 = -1 / safeE0Den;
+
+        this.alpha = alpha;
+        this.E0 = E0;
+        this.epsilon = epsilon;
+        this.shift = shift;
+        this.Delta = Delta;
+        this.Te = Te;
+        this.omega = omega;
+      },
+
+      normalizedLFWaveform(t) {
+        let output;
+        if (t > this.Te) {
+          output = (-Math.exp(-this.epsilon * (t - this.Te)) + this.shift) / Math.max(this.Delta, 1e-6);
+        } else {
+          output = this.E0 * Math.exp(this.alpha * t) * Math.sin(this.omega * t);
+        }
+        return output * this.intensity * this.loudness;
+      }
+    };
+
+    const PinkTract = {
+      n: TRACT_SEGMENT_COUNT,
+      R: new Float32Array(TRACT_SEGMENT_COUNT),
+      L: new Float32Array(TRACT_SEGMENT_COUNT),
+      junctionOutputR: new Float32Array(TRACT_SEGMENT_COUNT + 1),
+      junctionOutputL: new Float32Array(TRACT_SEGMENT_COUNT + 1),
+      glottalReflection: 0.75,
+      lipReflection: -0.85,
+      fade: 0.999,
+      noseState: 0,
+      lipOutput: 0,
+      noseOutput: 0,
+
+      init() {
+        this.R.fill(0);
+        this.L.fill(0);
+      },
+
+      addTurbulenceNoiseAtIndex(turbulenceNoise, index, diameter) {
+        const i = clamp(Math.floor(index), 1, this.n - 3);
+        const delta = index - i;
+        const thinness0 = clamp(8 * (0.7 - diameter), 0, 1);
+        const openness = clamp(30 * (diameter - 0.3), 0, 1);
+        const noise0 = turbulenceNoise * (1 - delta) * thinness0 * openness;
+        const noise1 = turbulenceNoise * delta * thinness0 * openness;
+        this.R[i + 1] += noise0 * 0.5;
+        this.L[i + 1] += noise0 * 0.5;
+        this.R[i + 2] += noise1 * 0.5;
+        this.L[i + 2] += noise1 * 0.5;
+      },
+
+      runStep(glottalOutput, turbulenceNoise) {
+        const constrictionIndex = vocalTract.constrictionIndex;
+        const constrictionDiameter = vocalTract.constrictionDiameter;
+        const fricativeDrive =
+          turbulenceNoise *
+          PinkGlottis.getNoiseModulator() *
+          (vocalTract.fricativeAmount + (vocalTract.releaseBurst * 0.9)) *
+          synthesisControl.turbulenceScale;
+        this.addTurbulenceNoiseAtIndex(fricativeDrive, constrictionIndex, constrictionDiameter);
+
+        this.junctionOutputR[0] = (this.L[0] * this.glottalReflection) + glottalOutput;
+        this.junctionOutputL[this.n] = this.R[this.n - 1] * this.lipReflection;
+
+        for (let i = 1; i < this.n; i++) {
+          const reflection = clamp(vocalTract.reflectionCoefficients[i - 1] || 0, -0.999, 0.999);
+          const wave = reflection * (this.R[i - 1] + this.L[i]);
+          this.junctionOutputR[i] = this.R[i - 1] - wave;
+          this.junctionOutputL[i] = this.L[i] + wave;
+        }
+
+        for (let i = 0; i < this.n; i++) {
+          this.R[i] = this.junctionOutputR[i] * this.fade;
+          this.L[i] = this.junctionOutputL[i + 1] * this.fade;
+        }
+
+        this.lipOutput = this.R[this.n - 1];
+        const noseTapIndex = clamp(vocalTract.noseAttachment.index, 1, this.n - 2);
+        const nasalGain = clamp(vocalTract.nasalAmount, 0, 1);
+        this.noseState = (this.noseState * 0.92) + (this.R[noseTapIndex] * nasalGain * 0.08);
+        this.noseOutput = this.noseState;
+
+        return this.lipOutput + this.noseOutput;
+      },
+
+      finishBlock() {
+        // Decay plosive release burst over each block.
+        vocalTract.releaseBurst *= 0.92;
+      }
+    };
+
+    function processPinkAudio(event) {
+      const outArray = event.outputBuffer.getChannelData(0);
+      const blockSize = outArray.length;
+      for (let j = 0; j < blockSize; j++) {
+        const lambda1 = j / blockSize;
+        const aspirationNoise = (Math.random() * 2) - 1;
+        const fricativeNoise = (Math.random() * 2) - 1;
+        const glottalOutput = PinkGlottis.runStep(lambda1, aspirationNoise);
+        let vocalOutput = 0;
+        vocalOutput += PinkTract.runStep(glottalOutput, fricativeNoise);
+        vocalOutput += PinkTract.runStep(glottalOutput, fricativeNoise);
+        outArray[j] = vocalOutput * synthesisControl.outputGain;
+      }
+
+      PinkGlottis.finishBlock();
+      PinkTract.finishBlock();
+    }
+
+    async function initAudio() {
+      if (!audioContext) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioContext = new AudioCtx();
+        sampleRateHz = audioContext.sampleRate;
+      }
+
+      if (audioContext.state !== "running") {
+        await audioContext.resume();
+      }
+
+      if (!synthReady) {
+        scriptProcessor = audioContext.createScriptProcessor(BLOCK_LENGTH, 0, 1);
+        scriptProcessor.onaudioprocess = processPinkAudio;
+        scriptProcessor.connect(audioContext.destination);
+        PinkGlottis.init();
+        PinkTract.init();
+        synthReady = true;
+      }
+    }
+
+    window.setup = function () {
+      createCanvas(windowWidth, windowHeight);
+      loadVowelPrototypes();
+      initVowelTrainer();
+      setVowelTrainerStatus("Click a vowel while holding that mouth shape.");
+      updateDetectedVowelPanel();
+
+      video = createCapture(
+        {
+          video: true,
+          audio: false
+        },
+        () => {
+        updateTrackingStatus();
+        }
+      );
+
+      if (video && video.elt) {
+        video.elt.setAttribute("playsinline", "");
+        video.elt.muted = true;
+
+        video.elt.addEventListener("error", () => {
+          statusEl.innerHTML =
+            "Camera failed to start.<br />Check browser permissions and use localhost or HTTPS.";
+        });
+      }
+
+      video.size(640, 480);
+      video.hide();
+
+      tongueHeightSlider = mountSlider("tongueHeight", 0, 1, 0.5, 0.001);
+      tongueFrontSlider = mountSlider("tongueFront", 0, 1, 0.5, 0.001);
+      basePitchSlider = mountSlider("basePitch", 70, 320, 140, 1);
+      tensenessSlider = mountSlider("tenseness", 0.1, 0.95, 0.62, 0.001);
+      loudnessSlider = mountSlider("loudness", 0.2, 1.4, 1, 0.001);
+
+      initConsonantSurface();
+      updateUiReadout();
+
+      tongueHeightSlider.input(updateUiReadout);
+      tongueFrontSlider.input(updateUiReadout);
+      basePitchSlider.input(updateUiReadout);
+      tensenessSlider.input(updateUiReadout);
+      loudnessSlider.input(updateUiReadout);
+
+      if (triggerSyllableButton) {
+        triggerSyllableButton.style.display = "none";
+      }
+
+      if (continuousVoiceToggle) {
+        continuousVoiceToggle.addEventListener("change", () => {
+          if (isContinuousVoiceMode()) {
+            utteranceStartMs = -1;
+          }
+          updateUiReadout();
+          updateTrackingStatus();
+        });
+      }
+
+      window.addEventListener("keydown", async (event) => {
+        if (event.repeat) return;
+        if (event.code === "Space" || event.code === "Enter") {
+          if (isContinuousVoiceMode()) return;
+          event.preventDefault();
+          await unlockAudioIfNeeded();
+          triggerSyllable();
+        }
+      });
+
+      initTrackers();
+      textFont("Arial");
+    };
+
+    window.draw = function () {
+      background(10);
+
+      drawMirroredVideo();
+
+      if ((faceReady || handReady) && video.elt.readyState >= 2) {
+        if (video.elt.currentTime !== lastVideoTime) {
+          lastVideoTime = video.elt.currentTime;
+          const now = performance.now();
+          if (faceReady) {
+            faceResult = faceLandmarker.detectForVideo(video.elt, now);
+          }
+          if (handReady) {
+            handResult = handLandmarker.detectForVideo(video.elt, now);
+          }
+        }
+
+        if (faceResult && faceResult.faceLandmarks && faceResult.faceLandmarks.length > 0) {
+          const landmarks = faceResult.faceLandmarks[0];
+          drawFaceMesh(landmarks);
+          extractMouthFeatures(landmarks);
+        }
+
+        if (handResult && handResult.landmarks && handResult.landmarks.length > 0) {
+          const handLandmarks = handResult.landmarks[0];
+          drawHandMesh(handLandmarks);
+          extractHandFeatures(handLandmarks);
+        } else {
+          handTracked = false;
+          pinchTriggerArmed = true;
+          handOutputControl = lerp(handOutputControl, 1, 0.1);
+        }
+      }
+
+      updateUtteranceState();
+      drawHud();
+      updateSound();
+      drawConsonantSurface();
+    };
+
+    function drawFaceMesh(landmarks) {
+      stroke(255, 110);
+      strokeWeight(1);
+      noFill();
+
+      // Draw all points
+      for (let i = 0; i < landmarks.length; i++) {
+        const p = toCanvas(landmarks[i]);
+        point(p.x, p.y);
+      }
+
+      // Outer lips
+      stroke(0, 255, 180);
+      strokeWeight(2);
+      beginShape();
+      for (const idx of LIPS_OUTER) {
+        const p = toCanvas(landmarks[idx]);
+        vertex(p.x, p.y);
+      }
+      endShape(CLOSE);
+
+      // Inner lips
+      stroke(255, 120, 120);
+      strokeWeight(2);
+      beginShape();
+      for (const idx of LIPS_INNER) {
+        const p = toCanvas(landmarks[idx]);
+        vertex(p.x, p.y);
+      }
+      endShape(CLOSE);
+
+      // Key feature points
+      drawLandmarkCircle(landmarks[LEFT_CORNER], color(255, 255, 0));
+      drawLandmarkCircle(landmarks[RIGHT_CORNER], color(255, 255, 0));
+      drawLandmarkCircle(landmarks[UPPER_LIP], color(0, 255, 255));
+      drawLandmarkCircle(landmarks[LOWER_LIP], color(0, 255, 255));
+    }
+
+    function drawLandmarkCircle(lm, col) {
+      const p = toCanvas(lm);
+      noStroke();
+      fill(col);
+      circle(p.x, p.y, 8);
+    }
+
+    function drawHandMesh(landmarks) {
+      stroke(255, 210, 80, 190);
+      strokeWeight(2);
+      noFill();
+
+      for (const point of landmarks) {
+        const p = toCanvas(point);
+        pointCircle(p.x, p.y, 8, color(255, 210, 80));
+      }
+
+      const thumb = toCanvas(landmarks[THUMB_TIP]);
+      const index = toCanvas(landmarks[INDEX_TIP]);
+      stroke(255, 170, 40);
+      line(thumb.x, thumb.y, index.x, index.y);
+    }
+
+    function extractHandFeatures(landmarks) {
+      const thumb = toCanvas(landmarks[THUMB_TIP]);
+      const index = toCanvas(landmarks[INDEX_TIP]);
+      const rawDistance = dist(thumb.x, thumb.y, index.x, index.y);
+      const pinchMidX = 1 - ((landmarks[THUMB_TIP].x + landmarks[INDEX_TIP].x) * 0.5);
+      const pinchMidY = (landmarks[THUMB_TIP].y + landmarks[INDEX_TIP].y) * 0.5;
+
+      pinchDistance = lerp(pinchDistance, rawDistance, 0.35);
+      const openAmount = constrain(map(rawDistance, 18, 160, 0, 1), 0, 1);
+      handOutputControl = lerp(handOutputControl, openAmount, 0.3);
+      handXNorm = lerp(handXNorm, constrain(pinchMidX, 0, 1), 0.24);
+      handYNorm = lerp(handYNorm, constrain(pinchMidY, 0, 1), 0.24);
+
+      if (!isContinuousVoiceMode() && rawDistance < 28 && pinchTriggerArmed) {
+        triggerSyllable();
+        pinchTriggerArmed = false;
+      } else if (rawDistance > 50) {
+        pinchTriggerArmed = true;
+      }
+
+      handTracked = true;
+    }
+
+    function extractMouthFeatures(landmarks) {
+      const left = toCanvas(landmarks[LEFT_CORNER]);
+      const right = toCanvas(landmarks[RIGHT_CORNER]);
+      const upper = toCanvas(landmarks[UPPER_LIP]);
+      const lower = toCanvas(landmarks[LOWER_LIP]);
+      const upperOuter = toCanvas(landmarks[UPPER_OUTER]);
+      const lowerOuter = toCanvas(landmarks[LOWER_OUTER]);
+      const innerLipPoints = LIPS_INNER.map((idx) => toCanvas(landmarks[idx]));
+      const outerLipPoints = LIPS_OUTER.map((idx) => toCanvas(landmarks[idx]));
+
+      mouthWidth = dist(left.x, left.y, right.x, right.y);
+      const innerOpen = dist(upper.x, upper.y, lower.x, lower.y);
+      const outerOpen = dist(upperOuter.x, upperOuter.y, lowerOuter.x, lowerOuter.y);
+      const innerArea = polygonArea(innerLipPoints);
+      const innerPerimeter = polygonPerimeter(innerLipPoints);
+
+      const widthBase = max(mouthWidth, 1);
+      const openRaw = constrain(innerOpen / widthBase, 0, 1);
+      const outerOpenRaw = constrain(outerOpen / widthBase, 0, 1);
+      const areaRaw = constrain(innerArea / max(widthBase * widthBase, 1), 0, 0.25);
+      const compactnessRaw = constrain(
+        (4 * Math.PI * innerArea) / max(innerPerimeter * innerPerimeter, 1),
+        0,
+        1
+      );
+      const stretchRaw = constrain(mouthWidth / max(innerOpen, 1), 0.6, 3.6);
+
+      // Smooth noisy landmark measurements so vowel decisions are more stable.
+      mouthOpen = lerp(mouthOpen, openRaw, 0.35);
+      mouthArea = lerp(mouthArea, areaRaw, 0.35);
+      mouthCompactness = lerp(mouthCompactness, compactnessRaw, 0.35);
+      mouthStretch = lerp(mouthStretch, stretchRaw, 0.35);
+
+      // Rounded vowels tend to have a more compact, circular trace with moderate opening.
+      lipRound = constrain(
+        (mouthCompactness * 0.65) +
+        ((1 - constrain((mouthStretch - 0.9) / 2.4, 0, 1)) * 0.25) +
+        (outerOpenRaw * 0.1),
+        0,
+        1
+      );
+
+      const sample = {
+        open: mouthOpen,
+        round: lipRound,
+        stretch: mouthStretch,
+        area: mouthArea,
+        compactness: mouthCompactness,
+        tongueHeight: Number(tongueHeightSlider.value()),
+        tongueFront: Number(tongueFrontSlider.value()),
+        inferredTongueHeight: inferTongueHeight(mouthOpen, mouthArea),
+        inferredTongueFront: inferTongueFront(mouthStretch, lipRound)
+      };
+      lastMouthSample = sample;
+
+      const classification = classifyVowel(sample);
+
+      vowelLabel = classification.label;
+      vowelConfidence = classification.confidence;
+      updateDetectedVowelPanel();
+    }
+
+    function getActiveConsonantPreset() {
+      return CONSONANT_PRESET_MAP[activeConsonantId] || CONSONANT_PRESETS[0];
+    }
+
+    function initConsonantButtons() {
+      if (!consonantButtonsEl) return;
+      consonantButtonsEl.innerHTML = "";
+      consonantButtons = [];
+
+      for (const preset of CONSONANT_PRESETS) {
+        const button = document.createElement("button");
+        button.className = "consonant-btn";
+        button.textContent = preset.display;
+        button.title = preset.label;
+        button.addEventListener("click", async () => {
+          await unlockAudioIfNeeded();
+          selectConsonant(preset.id, !isContinuousVoiceMode());
+        });
+        consonantButtonsEl.appendChild(button);
+        consonantButtons.push({ id: preset.id, element: button });
+      }
+
+      selectConsonant(activeConsonantId, false);
+    }
+
+    function selectConsonant(consonantId, triggerNow) {
+      if (!CONSONANT_PRESET_MAP[consonantId]) return;
+      activeConsonantId = consonantId;
+
+      for (const entry of consonantButtons) {
+        const isActive = entry.id === activeConsonantId;
+        entry.element.classList.toggle("active", isActive);
+      }
+
+      updateUiReadout();
+      if (triggerNow) {
+        triggerSyllable(activeConsonantId);
+      }
+    }
+
+    function triggerSyllable() {
+      if (isContinuousVoiceMode()) return;
+
+      utteranceStartMs = performance.now();
+      utteranceConfig.attackMs = 16;
+      utteranceConfig.holdMs = 220;
+      utteranceConfig.releaseMs = 170;
+      utteranceConfig.consonantMs = 120;
+      utteranceConfig.fricationTailMs = 120;
+      utteranceGate = 0;
+      utteranceVowelGate = 0;
+      utteranceConsonantBlend = 1;
+      utteranceFricationGate = 1;
+    }
+
+    function updateUtteranceState() {
+      if (isContinuousVoiceMode()) {
+        utteranceStartMs = -1;
+        utteranceGate = 1;
+        utteranceVowelGate = 1;
+        utteranceConsonantBlend = 0;
+        utteranceFricationGate = 0;
+        return;
+      }
+
+      if (utteranceStartMs < 0) {
+        utteranceGate = lerp(utteranceGate, 0, 0.35);
+        utteranceVowelGate = lerp(utteranceVowelGate, 0, 0.35);
+        utteranceConsonantBlend = lerp(utteranceConsonantBlend, 0, 0.35);
+        utteranceFricationGate = lerp(utteranceFricationGate, 0, 0.35);
+        return;
+      }
+
+      const elapsed = performance.now() - utteranceStartMs;
+      const attackEnd = utteranceConfig.attackMs;
+      const holdEnd = attackEnd + utteranceConfig.holdMs;
+      const releaseEnd = holdEnd + utteranceConfig.releaseMs;
+
+      if (elapsed >= releaseEnd) {
+        utteranceStartMs = -1;
+        utteranceGate = 0;
+        utteranceVowelGate = 0;
+        utteranceConsonantBlend = 0;
+        utteranceFricationGate = 0;
+        return;
+      }
+
+      if (elapsed < attackEnd) {
+        utteranceGate = smoothstep(0, attackEnd, elapsed);
+      } else if (elapsed < holdEnd) {
+        utteranceGate = 1;
+      } else {
+        utteranceGate = 1 - smoothstep(holdEnd, releaseEnd, elapsed);
+      }
+
+      utteranceConsonantBlend = utteranceGate * (1 - smoothstep(0, utteranceConfig.consonantMs, elapsed));
+      utteranceFricationGate =
+        utteranceGate * (1 - smoothstep(0, utteranceConfig.consonantMs + utteranceConfig.fricationTailMs, elapsed));
+      utteranceVowelGate = utteranceGate * smoothstep(utteranceConfig.consonantMs * 0.45, utteranceConfig.consonantMs + 70, elapsed);
+    }
+
+    function drawMirroredVideo() {
+      push();
+      translate(width, 0);
+      scale(-1, 1);
+      image(video, 0, 0, width, height);
+      pop();
+    }
+
+    function initConsonantSurface() {
+      if (!consonantSurface) return;
+      consonantSurfaceCtx = consonantSurface.getContext("2d");
+
+      const updateFromPointer = (clientX, clientY) => {
+        const rect = consonantSurface.getBoundingClientRect();
+        const x = constrain((clientX - rect.left) / max(rect.width, 1), 0, 1);
+        const y = constrain((clientY - rect.top) / max(rect.height, 1), 0, 1);
+        fallbackPlaceNorm = x;
+        fallbackDegreeNorm = y;
+      };
+
+      consonantSurface.addEventListener("pointerdown", (event) => {
+        consonantSurfaceDragging = true;
+        updateFromPointer(event.clientX, event.clientY);
+      });
+
+      consonantSurface.addEventListener("pointermove", (event) => {
+        if (!consonantSurfaceDragging) return;
+        updateFromPointer(event.clientX, event.clientY);
+      });
+
+      const stopDragging = () => {
+        consonantSurfaceDragging = false;
+      };
+      consonantSurface.addEventListener("pointerup", stopDragging);
+      consonantSurface.addEventListener("pointerleave", stopDragging);
+      consonantSurface.addEventListener("pointercancel", stopDragging);
+    }
+
+    function drawConsonantSurface() {
+      if (!consonantSurfaceCtx) return;
+
+      const ctx = consonantSurfaceCtx;
+      const w = consonantSurface.width;
+      const h = consonantSurface.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "rgba(255,90,80,0.26)");
+      grad.addColorStop(0.45, "rgba(255,180,90,0.16)");
+      grad.addColorStop(1, "rgba(100,190,255,0.2)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < PLACE_ANCHORS.length - 1; i++) {
+        const x = PLACE_ANCHORS[i].norm * w;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+
+      for (const band of DEGREE_BANDS) {
+        const y = ((band.min + band.max) * 0.5) * h;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "rgba(255,255,255,0.82)";
+      ctx.font = "10px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("glottal", PLACE_ANCHORS[0].norm * w, 12);
+      ctx.fillText("alveolar", PLACE_ANCHORS[3].norm * w, 12);
+      ctx.fillText("bilabial", PLACE_ANCHORS[PLACE_ANCHORS.length - 1].norm * w, 12);
+
+      ctx.textAlign = "left";
+      ctx.fillText("stop", 6, 16);
+      ctx.fillText("fricative", 6, h * 0.34);
+      ctx.fillText("approximant", 6, h - 8);
+
+      const activeXNorm = handTracked ? handXNorm : fallbackPlaceNorm;
+      const activeYNorm = handTracked ? handYNorm : fallbackDegreeNorm;
+      const activeX = activeXNorm * w;
+      const activeY = activeYNorm * h;
+
+      ctx.strokeStyle = handTracked ? "rgba(80,255,195,0.95)" : "rgba(255,210,110,0.95)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(activeX, 0);
+      ctx.lineTo(activeX, h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, activeY);
+      ctx.lineTo(w, activeY);
+      ctx.stroke();
+
+      ctx.fillStyle = handTracked ? "rgba(70,255,180,0.98)" : "rgba(255,190,70,0.98)";
+      ctx.beginPath();
+      ctx.arc(activeX, activeY, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function classifyVowel(sample) {
+      let best = null;
+      let runnerUp = null;
+
+      const tongueHeightBlend = lerp(sample.inferredTongueHeight, sample.tongueHeight, 0.25);
+      const tongueFrontBlend = lerp(sample.inferredTongueFront, sample.tongueFront, 0.25);
+
+      for (const proto of VOWEL_PROTOTYPES) {
+        const featureDistance =
+          abs(sample.open - proto.features.open) * 2.2 +
+          abs(sample.round - proto.features.round) * 1.8 +
+          abs(sample.stretch - proto.features.stretch) * 0.6 +
+          abs(sample.area - proto.features.area) * 8.0 +
+          abs(sample.compactness - proto.features.compactness) * 1.4;
+
+        const tongueDistance =
+          abs(tongueHeightBlend - proto.tongue.height) * 0.18 +
+          abs(tongueFrontBlend - proto.tongue.front) * 0.18;
+
+        let shapeBonus = 0;
+        if (proto.label === "/a/") {
+          shapeBonus -= openAHeuristic(sample.open, sample.area, sample.round, sample.stretch) * 0.7;
+        }
+        if (proto.label === "/u/") {
+          shapeBonus -= roundedUHeuristic(sample.open, sample.round, sample.compactness, sample.stretch) * 0.8;
+        }
+        if (proto.label === "/i/") {
+          shapeBonus -= spreadIHeuristic(sample.open, sample.round, sample.stretch) * 0.45;
+        }
+
+        const totalDistance = featureDistance + tongueDistance + shapeBonus;
+        const candidate = { label: proto.label, distance: totalDistance };
+
+        if (!best || candidate.distance < best.distance) {
+          runnerUp = best;
+          best = candidate;
+        } else if (!runnerUp || candidate.distance < runnerUp.distance) {
+          runnerUp = candidate;
+        }
+      }
+
+      const margin = runnerUp ? runnerUp.distance - best.distance : 0;
+      const confidence = constrain(map(margin, 0, 0.35, 0.45, 0.99), 0.45, 0.99);
+
+      return {
+        label: best.label,
+        confidence
+      };
+    }
+
+    function inferTongueHeight(openAmt, areaAmt) {
+      return constrain(1 - (openAmt * 0.75) - (areaAmt * 2.2), 0, 1);
+    }
+
+    function inferTongueFront(stretchAmt, roundAmt) {
+      const stretchNorm = constrain((stretchAmt - 0.9) / 2.4, 0, 1);
+      return constrain((stretchNorm * 0.8) + ((1 - roundAmt) * 0.2), 0, 1);
+    }
+
+    function openAHeuristic(openAmt, areaAmt, roundAmt, stretchAmt) {
+      const openScore = constrain(map(openAmt, 0.38, 0.72, 0, 1), 0, 1);
+      const areaScore = constrain(map(areaAmt, 0.05, 0.12, 0, 1), 0, 1);
+      const roundPenalty = constrain(map(roundAmt, 0.2, 0.7, 0, 1), 0, 1);
+      const stretchPenalty = constrain(map(stretchAmt, 1.9, 3.0, 0, 1), 0, 1);
+      return max(0, (openScore * 0.5) + (areaScore * 0.35) - (roundPenalty * 0.2) - (stretchPenalty * 0.15));
+    }
+
+    function roundedUHeuristic(openAmt, roundAmt, compactnessAmt, stretchAmt) {
+      const roundScore = constrain(map(roundAmt, 0.58, 0.95, 0, 1), 0, 1);
+      const compactScore = constrain(map(compactnessAmt, 0.58, 0.85, 0, 1), 0, 1);
+      const closeScore = 1 - constrain(map(openAmt, 0.2, 0.5, 0, 1), 0, 1);
+      const narrowScore = 1 - constrain(map(stretchAmt, 0.95, 1.9, 0, 1), 0, 1);
+      return max(0, (roundScore * 0.4) + (compactScore * 0.3) + (closeScore * 0.2) + (narrowScore * 0.1));
+    }
+
+    function spreadIHeuristic(openAmt, roundAmt, stretchAmt) {
+      const closeScore = 1 - constrain(map(openAmt, 0.16, 0.4, 0, 1), 0, 1);
+      const unroundedScore = 1 - constrain(map(roundAmt, 0.12, 0.45, 0, 1), 0, 1);
+      const spreadScore = constrain(map(stretchAmt, 1.9, 3.2, 0, 1), 0, 1);
+      return max(0, (closeScore * 0.35) + (unroundedScore * 0.25) + (spreadScore * 0.4));
+    }
+
+    function getVowelPrototype(label) {
+      return VOWEL_PROTOTYPES.find((proto) => proto.label === label) || null;
+    }
+
+    function updateVocalTract() {
+      const tongueHeight = Number(tongueHeightSlider.value());
+      const tongueFront = Number(tongueFrontSlider.value());
+      const vowelProto = getVowelPrototype(vowelLabel) || VOWEL_PROTOTYPES[2];
+      const vowelBlend = smoothstep(0.58, 0.92, vowelConfidence);
+      const tunedTongueHeight = lerp(tongueHeight, vowelProto.tongue.height, 0.72 * vowelBlend);
+      const tunedTongueFront = lerp(tongueFront, vowelProto.tongue.front, 0.72 * vowelBlend);
+      const tunedOpen = lerp(mouthOpen, vowelProto.features.open, 0.6 * vowelBlend);
+      const tunedRound = lerp(lipRound, vowelProto.features.round, 0.64 * vowelBlend);
+
+      const placeNorm = handTracked ? handXNorm : constrain(0.28 + (tunedTongueFront * 0.52), 0, 1);
+      const degreeNorm = handTracked ? handYNorm : constrain(0.68 - (tunedOpen * 0.35), 0, 1);
+
+      const constrictionIndexTarget = mapConsonantPlaceToIndex(placeNorm);
+      const constrictionDiameterTarget = mapDegreeToConstriction(degreeNorm);
+      const mouthDiameterTarget = map(tunedOpen, 0, 1, 0.3, 2.3);
+      const velumTarget = clamp(map(mouthCompactness, 0.2, 0.9, 0.01, 0.4), 0.01, 0.42);
+
+      vocalTract.constrictionIndex = lerp(vocalTract.constrictionIndex, constrictionIndexTarget, 0.2);
+      vocalTract.constrictionDiameter = lerp(vocalTract.constrictionDiameter, constrictionDiameterTarget, 0.24);
+      vocalTract.mouthDiameter = lerp(vocalTract.mouthDiameter, mouthDiameterTarget, 0.2);
+      vocalTract.noseAttachment.gain = lerp(vocalTract.noseAttachment.gain, velumTarget, 0.15);
+      vocalTract.voicingGate = utteranceVowelGate;
+      vocalTract.affricateAmount = 0;
+
+      const tongueCenter = lerp(0.44, 0.74, tunedTongueFront);
+      const tongueWidth = lerp(0.26, 0.16, tunedTongueHeight);
+      const lipTaper = lerp(0.08, 0.34, tunedRound);
+
+      for (let i = 0; i <= TRACT_SEGMENT_COUNT; i++) {
+        const x = i / TRACT_SEGMENT_COUNT;
+        const tongueOffset = (x - tongueCenter) / max(tongueWidth, 0.001);
+        const tongueHump = Math.exp(-(tongueOffset * tongueOffset) * 0.5);
+        const lipOffset = (x - 0.97) / 0.06;
+        const lipConstriction = Math.exp(-(lipOffset * lipOffset) * 0.5);
+        let diameter =
+          0.58 +
+          (0.28 * Math.sin(x * Math.PI * 0.8)) +
+          (0.62 * Math.pow(x, 0.72)) +
+          (vocalTract.mouthDiameter * 0.42);
+        diameter -= tongueHump * lerp(0.08, 0.7, tunedTongueHeight);
+        diameter -= lipConstriction * lipTaper;
+        diameter += (tunedOpen - 0.45) * 0.24;
+        diameter += (tunedTongueFront - 0.5) * (x - 0.45) * 0.22;
+        vocalTract.targetDiameters[i] = constrain(diameter, 0.08, 2.8);
+      }
+
+      const constrictionWidth = 1.2;
+      for (let i = 0; i <= TRACT_SEGMENT_COUNT; i++) {
+        const distance = (i - vocalTract.constrictionIndex) / constrictionWidth;
+        const constrictionShape = Math.exp(-(distance * distance) * 0.5);
+        const narrowed = lerp(vocalTract.targetDiameters[i], vocalTract.constrictionDiameter, constrain(constrictionShape, 0, 1));
+        vocalTract.targetDiameters[i] = min(vocalTract.targetDiameters[i], narrowed);
+      }
+
+      let localMinDiameter = 4;
+      const constrictionCenter = round(vocalTract.constrictionIndex);
+      for (let i = 0; i <= TRACT_SEGMENT_COUNT; i++) {
+        vocalTract.diameters[i] = lerp(vocalTract.diameters[i], vocalTract.targetDiameters[i], 0.22);
+        if (abs(i - constrictionCenter) <= 2) localMinDiameter = min(localMinDiameter, vocalTract.diameters[i]);
+      }
+
+      for (let i = 0; i <= NOSE_SEGMENT_COUNT; i++) {
+        const x = i / NOSE_SEGMENT_COUNT;
+        const baseNoseDiameter = 0.18 + ((1 - x) * 0.42) + (Math.sin(x * Math.PI) * 0.08);
+        const noseDiameter = max(0.03, lerp(0.03, baseNoseDiameter, vocalTract.noseAttachment.gain));
+        vocalTract.noseDiameters[i] = lerp(vocalTract.noseDiameters[i], noseDiameter, 0.2);
+      }
+
+      let reflectionEnergy = 0;
+      for (let i = 0; i < TRACT_SEGMENT_COUNT; i++) {
+        const areaA = tractArea(vocalTract.diameters[i]);
+        const areaB = tractArea(vocalTract.diameters[i + 1]);
+        const reflection = (areaA - areaB) / max(areaA + areaB, 0.0001);
+        vocalTract.reflectionCoefficients[i] = reflection;
+        reflectionEnergy += abs(reflection);
+      }
+
+      vocalTract.reflectionEnergy = reflectionEnergy / TRACT_SEGMENT_COUNT;
+      vocalTract.stopAmount = 1 - smoothstep(0.02, 0.1, vocalTract.constrictionDiameter);
+      vocalTract.fricativeAmount = triangularWindow(vocalTract.constrictionDiameter, 0.06, 0.22, 0.38) * utteranceGate;
+      vocalTract.approximantAmount = smoothstep(0.5, 0.92, vocalTract.constrictionDiameter);
+      vocalTract.nasalAmount = vocalTract.noseAttachment.gain;
+      vocalTract.oralPatency = constrain(map(localMinDiameter, 0, 0.9, 0, 1), 0, 1);
+      vocalTract.articulationAspiration = 1 - Number(tensenessSlider.value());
+
+      const releasedStop = vocalTract.previousConstrictionDiameter < 0.05 && vocalTract.constrictionDiameter > 0.12;
+      vocalTract.releaseBurst = lerp(vocalTract.releaseBurst, releasedStop ? 0.4 : 0, releasedStop ? 0.7 : 0.14);
+      vocalTract.previousConstrictionDiameter = vocalTract.constrictionDiameter;
+
+      const frontCavityLength = max(1, TRACT_SEGMENT_COUNT - vocalTract.constrictionIndex);
+      vocalTract.noiseCenterHz = constrain(map(frontCavityLength, 1, TRACT_SEGMENT_COUNT, 5200, 900), 700, 5400);
+      vocalTract.noiseQ = 1.2 + (vocalTract.fricativeAmount * 2.4) + (vocalTract.reflectionEnergy * 1.8);
+      vocalTract.noseResonanceHz = 250 + ((1 - tongueHeight) * 120) + (vocalTract.nasalAmount * 55);
+
+      const nearestPlace = nearestPlaceAnchor(placeNorm);
+      consonantDescriptor = `${nearestPlace.label.toLowerCase()} constriction`;
+
+      return vocalTract;
+    }
+
+    function nearestPlaceAnchor(placeNorm) {
+      let nearest = PLACE_ANCHORS[0];
+      let bestDistance = abs(placeNorm - nearest.norm);
+      for (let i = 1; i < PLACE_ANCHORS.length; i++) {
+        const candidate = PLACE_ANCHORS[i];
+        const distance = abs(placeNorm - candidate.norm);
+        if (distance < bestDistance) {
+          nearest = candidate;
+          bestDistance = distance;
+        }
+      }
+      return nearest;
+    }
+
+    function mapConsonantPlaceToIndex(placeNorm) {
+      if (placeNorm <= PLACE_ANCHORS[0].norm) return PLACE_ANCHORS[0].tractIndex;
+      if (placeNorm >= PLACE_ANCHORS[PLACE_ANCHORS.length - 1].norm) {
+        return PLACE_ANCHORS[PLACE_ANCHORS.length - 1].tractIndex;
+      }
+
+      for (let i = 0; i < PLACE_ANCHORS.length - 1; i++) {
+        const a = PLACE_ANCHORS[i];
+        const b = PLACE_ANCHORS[i + 1];
+        if (placeNorm >= a.norm && placeNorm <= b.norm) {
+          const t = (placeNorm - a.norm) / max(b.norm - a.norm, 0.0001);
+          return lerp(a.tractIndex, b.tractIndex, t);
+        }
+      }
+
+      return PLACE_ANCHORS[3].tractIndex;
+    }
+
+    function mapDegreeToConstriction(degreeNorm) {
+      if (degreeNorm < 0.18) return map(degreeNorm, 0, 0.18, 0.003, 0.06);
+      if (degreeNorm < 0.46) return map(degreeNorm, 0.18, 0.46, 0.06, 0.23);
+      if (degreeNorm < 0.7) return map(degreeNorm, 0.46, 0.7, 0.23, 0.48);
+      return map(degreeNorm, 0.7, 1, 0.48, 1.08);
+    }
+
+    function degreeToLabel(degreeNorm) {
+      for (const band of DEGREE_BANDS) {
+        if (degreeNorm >= band.min && degreeNorm < band.max) {
+          return `${band.label}-like`;
+        }
+      }
+      return "approximant-like";
+    }
+
+    function updateSound() {
+      if (!synthReady) return;
+
+      const tongueHeight = Number(tongueHeightSlider.value());
+      const tongueFront = Number(tongueFrontSlider.value());
+      const tract = updateVocalTract();
+      const outputHandGate = handTracked
+        ? smoothstep(0.05, 0.92, handOutputControl)
+        : 1;
+      const voicingStrength = tract.voicingGate * utteranceVowelGate * outputHandGate;
+      const basePitch = Number(basePitchSlider.value());
+      const userTenseness = Number(tensenessSlider.value());
+      const userLoudness = Number(loudnessSlider.value());
+      const frequencyBase = basePitch + ((1 - tongueHeight) * 28) + (mouthOpen * 28) + ((tongueFront - 0.5) * 16) - (lipRound * 12);
+      const targetFrequency = clamp(frequencyBase, 70, 340);
+      const targetTenseness = clamp(userTenseness - (tract.articulationAspiration * 0.08), 0.1, 0.95);
+
+      PinkGlottis.UIFrequency = targetFrequency;
+      PinkGlottis.UITenseness = targetTenseness;
+      PinkGlottis.intensity = clamp(utteranceGate * outputHandGate, 0, 1);
+      PinkGlottis.loudness = clamp(userLoudness * (0.55 + (0.55 * voicingStrength) + (mouthOpen * 0.16)), 0.2, 1.6);
+      PinkGlottis.vibratoAmount = 0.004;
+      PinkGlottis.vibratoFrequency = 6;
+
+      const fricationDrive =
+        (0.14 + ((1 - targetTenseness) * 0.28) + (tract.articulationAspiration * 0.32)) *
+        (0.3 + (0.7 * utteranceGate)) *
+        outputHandGate;
+      synthesisControl.turbulenceScale = clamp(
+        fricationDrive + (tract.fricativeAmount * 0.85) + (tract.releaseBurst * 1.1),
+        0.05,
+        1.75
+      );
+      synthesisControl.outputGain = lerp(0.14, 0.24, clamp(voicingStrength + (tract.fricativeAmount * 0.3), 0, 1));
+    }
+
+    function getFormants(vowel, tongueHeight, tongueFront, openAmt, roundAmt) {
+      const presets = {
+        "/i/": [300, 2300, 3000],
+        "/e/": [460, 1900, 2600],
+        "/a/": [800, 1300, 2500],
+        "/o/": [520, 900, 2400],
+        "/u/": [350, 800, 2200]
+      };
+
+      const base = presets[vowel] || [500, 1500, 2500];
+      const opennessShift = map(openAmt, 0, 1, -30, 170);
+      const frontShift = map(tongueFront, 0, 1, -180, 220);
+      const roundShift = map(roundAmt, 0, 1, 0, -260);
+      const heightShift = map(tongueHeight, 0, 1, 120, -80);
+
+      return [
+        base[0] + opennessShift + heightShift,
+        base[1] + (frontShift * 0.9) + (roundShift * 0.35),
+        base[2] + (frontShift * 0.45) + roundShift
+      ];
+    }
+
+    function drawHud() {
+      noStroke();
+      fill(0, 170);
+      rect(12, height - 236, 340, 224, 12);
+
+      fill(255);
+      textSize(16);
+      text(`Vowel: ${vowelLabel} (${vowelConfidence.toFixed(2)})`, 24, height - 206);
+
+      textSize(13);
+      text(`mouthOpen: ${mouthOpen.toFixed(3)}`, 24, height - 178);
+      text(`lipRound:  ${lipRound.toFixed(3)}`, 24, height - 158);
+      text(`hand XY:   ${handXNorm.toFixed(2)}, ${handYNorm.toFixed(2)}`, 24, height - 138);
+      text(`tract idx: ${vocalTract.constrictionIndex.toFixed(1)}`, 24, height - 118);
+      text(`tract dia: ${vocalTract.constrictionDiameter.toFixed(2)}`, 24, height - 98);
+      text(`mouth dia: ${vocalTract.mouthDiameter.toFixed(2)}`, 24, height - 78);
+      text(`nasal:     ${vocalTract.noseAttachment.gain.toFixed(2)}`, 24, height - 58);
+      text(`utt gate:  ${utteranceGate.toFixed(2)} / vowel ${utteranceVowelGate.toFixed(2)}`, 24, height - 38);
+      text(`pinch px:  ${pinchDistance.toFixed(1)}`, 24, height - 18);
+      text(`hand out:  ${handOutputControl.toFixed(2)}`, 188, height - 18);
+
+      textSize(12);
+      fill(220);
+      const modeHelp = isContinuousVoiceMode()
+        ? `${consonantDescriptor} | continuous voice ON`
+        : `${consonantDescriptor} | space / pinch trigger`;
+      text(modeHelp, 24, height - 6);
+
+      // Right-side vowel monitor for performance visibility.
+      const panelWidth = 220;
+      const panelHeight = 86;
+      const panelX = width - panelWidth - 18;
+      const panelY = 22;
+      noStroke();
+      fill(0, 165);
+      rect(panelX, panelY, panelWidth, panelHeight, 12);
+      fill(255);
+      textAlign(LEFT, BASELINE);
+      textSize(13);
+      text("Detected vowel", panelX + 14, panelY + 24);
+      textSize(30);
+      text(vowelLabel, panelX + 14, panelY + 58);
+      textSize(12);
+      fill(220);
+      text(`confidence ${vowelConfidence.toFixed(2)}`, panelX + 14, panelY + 76);
+    }
+
+    function toCanvas(lm) {
+      return {
+        x: (1 - lm.x) * width,
+        y: lm.y * height
+      };
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function smoothstep(edge0, edge1, value) {
+      const t = constrain((value - edge0) / max(edge1 - edge0, 0.0001), 0, 1);
+      return t * t * (3 - (2 * t));
+    }
+
+    function triangularWindow(value, minValue, peakValue, maxValue) {
+      if (value <= minValue || value >= maxValue) return 0;
+      if (value === peakValue) return 1;
+      if (value < peakValue) {
+        return (value - minValue) / max(peakValue - minValue, 0.0001);
+      }
+      return (maxValue - value) / max(maxValue - peakValue, 0.0001);
+    }
+
+    function tractArea(diameter) {
+      const clampedDiameter = max(0.01, diameter);
+      return clampedDiameter * clampedDiameter;
+    }
+
+    function pointCircle(x, y, size, col) {
+      noStroke();
+      fill(col);
+      circle(x, y, size);
+    }
+
+    function polygonArea(points) {
+      let area = 0;
+
+      for (let i = 0; i < points.length; i++) {
+        const current = points[i];
+        const next = points[(i + 1) % points.length];
+        area += (current.x * next.y) - (next.x * current.y);
+      }
+
+      return abs(area) * 0.5;
+    }
+
+    function polygonPerimeter(points) {
+      let perimeter = 0;
+
+      for (let i = 0; i < points.length; i++) {
+        const current = points[i];
+        const next = points[(i + 1) % points.length];
+        perimeter += dist(current.x, current.y, next.x, next.y);
+      }
+
+      return perimeter;
+    }
+
+    async function unlockAudioIfNeeded() {
+      await initAudio();
+    }
+
+    window.mousePressed = unlockAudioIfNeeded;
+    window.touchStarted = unlockAudioIfNeeded;
+
+    window.windowResized = function () {
+      resizeCanvas(windowWidth, windowHeight);
+    };
+  </script>
+</body>
+</html>
